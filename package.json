@@ -2,9 +2,15 @@
   "name": "neofragrances-server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "create-local-admin": "node scripts/create-local-admin.js",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +23,7 @@
     "google-auth-library": "^11.0.2",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.23.0",
-    "nodemailer": "^9.0.5"
+    "nodemailer": "^9.0.5",
+    "sharp": "0.35.5"
   }
 }

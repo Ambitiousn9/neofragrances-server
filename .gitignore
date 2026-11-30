@@ -1,2 +1,6 @@
 ﻿node_modules/
 .env
+
+# Environment files for other environments (production, staging, ...) — never commit them.
+.env.*
+!.env.example
