@@ -5,9 +5,9 @@
 //     implements only the statements the admin order-status route and the status email use.
 //     Transactions keep an undo log, so a failed commit really rolls back. Any other statement
 //     fails the run. DB_PORT is 1.
-//   * DEV_EMAIL_LOG=true and SendGrid unset: the real mailer prints each email to the console instead
+//   * DEV_EMAIL_LOG=true and Brevo unset: the real mailer prints each email to the console instead
 //     of sending it, so every email is counted from the captured console lines. One check then sets
-//     SENDGRID_API_KEY at run time to drive the real SendGrid code path, whose request is refused.
+//     BREVO_API_KEY at run time to drive the real Brevo code path, whose request is refused.
 //   * Outbound fetch and MX lookups are refused and recorded.
 //
 // Covers: the email content for each status (and none for Pending or unknown statuses), escaping,
@@ -26,7 +26,7 @@ const SERVER = process.cwd();
 const PORT = 5094;
 const BASE = `http://127.0.0.1:${PORT}`;
 const JWT_SECRET = crypto.randomBytes(32).toString("hex");
-const SENDGRID_KEY = "SG.test-" + crypto.randomBytes(12).toString("hex");
+const BREVO_KEY = "xkeysib-test-" + crypto.randomBytes(12).toString("hex");
 
 // ---------- console capture ----------
 const logLines = [];
@@ -47,7 +47,7 @@ Object.assign(process.env, {
   PORT: String(PORT),
   DB_HOST: "127.0.0.1", DB_PORT: "1", DB_NAME: "nf-order-status-email-no-db",
   JWT_SECRET, PAYMENT_SIGNING_SECRET: "", PAYSTACK_SECRET_KEY: "", PAYSTACK_API_BASE: "",
-  SENDGRID_API_KEY: "", SENDGRID_FROM_EMAIL: "shop@example.invalid", GOOGLE_CLIENT_ID: "nf-test-client.apps.googleusercontent.com",
+  BREVO_API_KEY: "", BREVO_SENDER_EMAIL: "shop@example.invalid", BREVO_SANDBOX: "", GOOGLE_CLIENT_ID: "nf-test-client.apps.googleusercontent.com",
   DEV_EMAIL_LOG: "true", NODE_ENV: "", CORS_ORIGINS: "", FRONTEND_URL: "http://127.0.0.1:5500/",
 });
 
@@ -248,18 +248,18 @@ const NOTE = "INTERNAL-NOTE-" + crypto.randomBytes(4).toString("hex");
     const o8 = newOrder("Pending", 424242); // user row missing
     r = await setStatus(o8, "Processing");
     check("F4 an order whose customer has no account row → 200 and no email, no crash", r.status === 200 && r.emails.length === 0, r.status);
-    // Real SendGrid code path: key set at run time (FROM was set before load), the request is refused.
-    process.env.SENDGRID_API_KEY = SENDGRID_KEY;
+    // Real Brevo code path: key set at run time (the sender was set before load), the request is refused.
+    process.env.BREVO_API_KEY = BREVO_KEY;
     const refused0 = net.refused.length, errBefore2 = logLines.length;
     const o9 = newOrder("Pending");
     r = await setStatus(o9, "Processing");
-    delete process.env.SENDGRID_API_KEY;
+    process.env.BREVO_API_KEY = "";
     const sgErr = logLines.slice(errBefore2).filter((l) => l.includes("Order status email failed"));
     const sgCalls = net.refused.slice(refused0);
-    check("F5 with SendGrid configured, exactly one request goes to SendGrid; when it fails the status change still succeeds and the failure is logged",
-      r.status === 200 && orders[o9].status === "Processing" && sgCalls.length === 1 && sgCalls[0] === "https://api.sendgrid.com/v3/mail/send" && sgErr.length === 1, { status: r.status, sgCalls, sgErr });
-    check("F6 the SendGrid key, the customer's address and the admin note never appear in any log line",
-      !logLines.some((l) => l.includes(SENDGRID_KEY)) && !sgErr.some((l) => /@/.test(l)) && !logLines.some((l) => l.includes(NOTE)), { leaks: logLines.filter((l) => l.includes(SENDGRID_KEY) || l.includes(NOTE)).length });
+    check("F5 with Brevo configured, exactly one request goes to Brevo; when it fails the status change still succeeds and the failure is logged",
+      r.status === 200 && orders[o9].status === "Processing" && sgCalls.length === 1 && sgCalls[0] === "https://api.brevo.com/v3/smtp/email" && sgErr.length === 1, { status: r.status, sgCalls, sgErr });
+    check("F6 the Brevo key, the customer's address and the admin note never appear in any log line",
+      !logLines.some((l) => l.includes(BREVO_KEY)) && !sgErr.some((l) => /@/.test(l)) && !logLines.some((l) => l.includes(NOTE)), { leaks: logLines.filter((l) => l.includes(BREVO_KEY) || l.includes(NOTE)).length });
 
     // ---------- H: history and hygiene ----------
     // Committed changes: R1, R3 (×2), R4, R5, R6, F1, F3, F4, F5 = 10. R2 (same status) and every refused change write nothing.

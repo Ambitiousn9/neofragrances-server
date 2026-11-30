@@ -94,7 +94,7 @@ const realProductsHash = async () => crypto.createHash("sha256").update(JSON.str
     const tBadSig = jwt.sign({ id: ADMIN, role: "admin" }, "not-the-secret");
 
     // Guarded child; on a startup failure the error carries its last output lines.
-    server = await iso.startGuardedServer({ suite: "scent-family-tests.js", port: 5075, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", SENDGRID_API_KEY: "" } });
+    server = await iso.startGuardedServer({ suite: "scent-family-tests.js", port: 5075, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", BREVO_API_KEY: "" } });
 
     const famOf = async id => (await q("SELECT scent_family FROM products WHERE id = ?", [id]))[0]?.scent_family ?? null;
     const famsOf = async ids => (await q("SELECT id, scent_family FROM products WHERE id IN (?) ORDER BY id", [ids])).map(r => r.scent_family);

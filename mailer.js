@@ -1,23 +1,23 @@
-// mailer.js — sends order confirmation and password-reset emails via SendGrid
+// mailer.js — sends verification, password-reset, order confirmation and order status emails
+// through the Brevo transactional email HTTP API (2026-11-30; replaces SendGrid, which never
+// delivered an email for this project and is no longer used anywhere).
 //
-// Uses SendGrid's Single Sender Verification (one verified email address,
-// no domain purchase/DNS required) rather than domain authentication.
-// This means real customers at any email provider can receive mail — the
-// earlier Resend sandbox restriction (recipient must match the Resend
-// signup email) does not apply here.
+//   BREVO_API_KEY       the Brevo API key (sent only in the "api-key" header, never logged)
+//   BREVO_SENDER_EMAIL  the From address; it must be a sender verified in the Brevo account
+//   BREVO_SANDBOX=true  local testing only: Brevo validates the request but delivers nothing
+//                       (X-Sib-Sandbox: drop). Ignored when NODE_ENV=production or on Render.
 //
-// Note: without full domain authentication (SPF/DKIM tied to a domain
-// you own), deliverability is solid but slightly more likely to land in
-// spam/junk on some providers than a fully authenticated domain would.
-// That's a SendGrid-documented tradeoff of single sender verification,
-// not a bug — fine for this project's current scale.
+// Both settings are read when each email is sent, not when this file loads. There is one
+// provider and no fallback. Without domain authentication (SPF/DKIM for a domain you own) mail
+// from a free-mail sender address is more likely to land in spam.
 //
-// No new npm dependency — this uses the same global `fetch()` already
-// used elsewhere in this project (see the Paystack calls in server.js).
+// No npm dependency: it uses the global fetch(), like the Paystack calls in server.js.
 
-const SENDGRID_API_URL = "https://api.sendgrid.com/v3/mail/send";
-const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL;
+const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 const FROM_NAME = "NeoFragrances";
+const SEND_TIMEOUT_MS = 10000;
+
+const envValue = name => (typeof process.env[name] === "string" ? process.env[name].trim() : "");
 
 // Escapes user-controlled values (names, product names, links) before
 // they are interpolated into email HTML.
@@ -32,28 +32,40 @@ function escapeHtml(value) {
 }
 
 /* ---------- Local development email log (DEV_EMAIL_LOG) ----------
-   For local development without SendGrid: when DEV_EMAIL_LOG=true, emails are
+   For local development without Brevo: when DEV_EMAIL_LOG=true, emails are
    printed to this server's console instead of being sent, so verification and
    password-reset links can be followed locally. Links are never returned to the
    browser. It can never activate in production: it is ignored when
    NODE_ENV=production or on Render (which sets RENDER=true), and it only takes
-   over when SendGrid is not configured. */
+   over when Brevo is not configured. */
+function isProduction() {
+  return process.env.NODE_ENV === "production" || !!process.env.RENDER;
+}
+
 function devEmailLogRequested() {
   return process.env.DEV_EMAIL_LOG === "true";
 }
 
 function devEmailLogEnabled() {
   if (!devEmailLogRequested()) return false;
-  if (process.env.NODE_ENV === "production" || process.env.RENDER) return false;
+  if (isProduction()) return false;
   return true;
 }
 
-function sendgridConfigured() {
-  return !!(process.env.SENDGRID_API_KEY && FROM_EMAIL);
+function brevoConfigured() {
+  return !!(envValue("BREVO_API_KEY") && envValue("BREVO_SENDER_EMAIL"));
+}
+
+function brevoSandboxRequested() {
+  return process.env.BREVO_SANDBOX === "true";
+}
+
+function brevoSandboxEnabled() {
+  return brevoSandboxRequested() && !isProduction();
 }
 
 function shouldLogInsteadOfSend() {
-  return devEmailLogEnabled() && !sendgridConfigured();
+  return devEmailLogEnabled() && !brevoConfigured();
 }
 
 function logDevEmail(kind, to, lines) {
@@ -64,36 +76,54 @@ function logDevEmail(kind, to, lines) {
 function emailModeNotice() {
   if (devEmailLogRequested() && !devEmailLogEnabled()) return "DEV_EMAIL_LOG is set but ignored in production.";
   if (shouldLogInsteadOfSend()) return "DEV_EMAIL_LOG is ON: verification/reset links are printed to this console, not emailed.";
-  if (!sendgridConfigured()) return "SendGrid is not configured: emails will not be sent.";
+  if (!brevoConfigured()) return "Brevo is not configured (BREVO_API_KEY and BREVO_SENDER_EMAIL): emails will not be sent.";
+  if (brevoSandboxRequested() && !brevoSandboxEnabled()) return "BREVO_SANDBOX is set but ignored in production.";
+  if (brevoSandboxEnabled()) return "BREVO_SANDBOX is ON: Brevo checks each email but delivers nothing.";
   return null;
 }
 
-async function sendViaSendGrid({ to, subject, html }) {
-  if (!process.env.SENDGRID_API_KEY) {
-    throw new Error("SENDGRID_API_KEY is not configured.");
-  }
-  if (!FROM_EMAIL) {
-    throw new Error("SENDGRID_FROM_EMAIL is not configured — set it to your verified Single Sender address.");
+// Brevo's error text is logged on the server only. Anything shaped like an email address or
+// the key is removed first, and the text is shortened, so a log line never carries either.
+function safeProviderText(value, key) {
+  let text = String(value || "");
+  if (key) text = text.split(key).join("[key]");
+  return text.replace(/[^\s"'<>@,;:]+@[^\s"'<>@,;:]+/g, "[address]").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
+async function sendViaBrevo({ to, subject, html }) {
+  const key = envValue("BREVO_API_KEY");
+  const sender = envValue("BREVO_SENDER_EMAIL");
+  if (!key) throw new Error("BREVO_API_KEY is not configured.");
+  if (!sender) throw new Error("BREVO_SENDER_EMAIL is not configured: set it to a sender verified in Brevo.");
+
+  const payload = {
+    sender: { name: FROM_NAME, email: sender },
+    to: [{ email: to }],
+    subject,
+    htmlContent: html,
+  };
+  if (brevoSandboxEnabled()) payload.headers = { "X-Sib-Sandbox": "drop" };
+
+  let res;
+  try {
+    res = await fetch(BREVO_API_URL, {
+      method: "POST",
+      headers: { "api-key": key, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const timedOut = err && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new Error(timedOut ? `Brevo API request timed out after ${SEND_TIMEOUT_MS / 1000} s` : `Brevo API request failed: ${safeProviderText(err && err.message, key)}`);
   }
 
-  const res = await fetch(SENDGRID_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      personalizations: [{ to: [{ email: to }] }],
-      from: { email: FROM_EMAIL, name: FROM_NAME },
-      subject,
-      content: [{ type: "text/html", value: html }],
-    }),
-  });
-
-  // SendGrid returns 202 with an empty body on success — no res.json() to parse.
+  // Brevo answers 201 with {"messageId": ...} on success; an error carries {"code", "message"}.
+  const bodyText = await res.text().catch(() => "");
   if (!res.ok) {
-    const errorBody = await res.text();
-    throw new Error(`SendGrid API error (${res.status}): ${errorBody}`);
+    let code = "", message = "";
+    try { const parsed = JSON.parse(bodyText); code = parsed.code || ""; message = parsed.message || ""; } catch (e) { message = bodyText; }
+    const detail = [safeProviderText(code, key), safeProviderText(message, key)].filter(Boolean).join(": ");
+    throw new Error(`Brevo API error (${res.status})${detail ? `: ${detail}` : ""}`);
   }
 }
 
@@ -147,7 +177,7 @@ async function sendOrderConfirmation({ to, customerName, orderId, items, subtota
     </div>
   </div>`;
 
-  await sendViaSendGrid({
+  await sendViaBrevo({
     to,
     subject: `Order Confirmation — #${orderId}`,
     html,
@@ -195,7 +225,7 @@ async function sendPasswordResetEmail({ to, customerName, resetUrl }) {
     </div>
   </div>`;
 
-  await sendViaSendGrid({
+  await sendViaBrevo({
     to,
     subject: "Reset Your NeoFragrances Password",
     html,
@@ -242,7 +272,7 @@ async function sendVerificationEmail({ to, customerName, verifyUrl }) {
     </div>
   </div>`;
 
-  await sendViaSendGrid({
+  await sendViaBrevo({
     to,
     subject: "Verify Your NeoFragrances Email",
     html,
@@ -326,7 +356,7 @@ async function sendOrderStatusEmail({ to, customerName, orderId, status, fronten
     logDevEmail(`Order status (${status})`, to, content.lines);
     return true;
   }
-  await sendViaSendGrid({ to, subject: content.subject, html: content.html });
+  await sendViaBrevo({ to, subject: content.subject, html: content.html });
   return true;
 }
 

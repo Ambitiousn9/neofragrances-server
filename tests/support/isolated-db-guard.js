@@ -21,6 +21,7 @@
 //   DB_PORT                      exactly 3308 (the replacement MariaDB; 3306 is the frozen
 //                                rollback server and is refused)
 //   DB_SSL                       not "true" (local scratch only)
+//   BREVO_API_KEY                unset or empty (no real email from a test run)
 //
 // INSTALLED PROTECTIONS (see install()):
 //   * dotenv is replaced by a no-op in the module cache, and opening a file whose basename
@@ -74,6 +75,8 @@ function validateTestConfig(env) {
   if (e.DB_HOST !== EXPECTED_HOST) return fail(`DB_HOST must be exactly ${EXPECTED_HOST}`);
   if (String(e.DB_PORT) !== String(EXPECTED_PORT)) return fail(`DB_PORT must be exactly ${EXPECTED_PORT}`);
   if (e.DB_SSL === "true") return fail("DB_SSL must not be \"true\" for a local scratch database");
+  // Email: a guarded run must never hold a real Brevo key, even though fetch is loopback-only.
+  if (typeof e.BREVO_API_KEY === "string" && e.BREVO_API_KEY.trim() !== "") return fail("BREVO_API_KEY must be empty in a guarded test run (no real email)");
   if (typeof e.NF_TEST_DB_SERVER_HOSTNAME !== "string" || !HOSTNAME_RULE.test(e.NF_TEST_DB_SERVER_HOSTNAME)) {
     return fail("NF_TEST_DB_SERVER_HOSTNAME (the expected @@hostname) is required");
   }

@@ -75,7 +75,7 @@ const call = async (base, method, url, token, body) => {
 // (127.0.0.1:1, no-database preload) for the unreachable-database cases.
 const startServer = (port, { noDb = false } = {}) => (noDb ? iso.startNoDbServer : iso.startGuardedServer)({
   suite: "account-controls-tests.js", port,
-  env: { JWT_SECRET: SECRET, SENDGRID_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", DEV_EMAIL_LOG: "true", FRONTEND_URL: FRONT, NODE_ENV: "", ACCOUNT_CACHE_MAX: "" },
+  env: { JWT_SECRET: SECRET, BREVO_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", DEV_EMAIL_LOG: "true", FRONTEND_URL: FRONT, NODE_ENV: "", ACCOUNT_CACHE_MAX: "" },
 });
 const waitUp = async (base) => { for (let i = 0; i < 80; i++) { try { await fetch(base + "/"); return true; } catch (e) { await sleep(200); } } return false; };
 

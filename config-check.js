@@ -14,6 +14,9 @@
 // Warnings never stop the server:
 //   * outside production, PAYMENT_SIGNING_SECRET missing (the JWT_SECRET fallback is used —
 //     the payment test suites rely on exactly that).
+//   * in production, BREVO_API_KEY or BREVO_SENDER_EMAIL missing, BREVO_SANDBOX set, or the
+//     retired SENDGRID_* / EMAIL_USER / EMAIL_APP_PASSWORD variables still present;
+//     anywhere, a BREVO_SENDER_EMAIL that is not shaped like an email address.
 "use strict";
 
 const MIN_SECRET_LENGTH = 32;
@@ -49,6 +52,19 @@ function checkStartupConfig(env) {
     }
   } else if (isBlank(e.PAYMENT_SIGNING_SECRET) && !isBlank(e.JWT_SECRET)) {
     warnings.push("PAYMENT_SIGNING_SECRET is not set; payment snapshots are signed with JWT_SECRET (allowed outside production only).");
+  }
+
+  // Email (Brevo, mailer.js). Warnings only: the store still works without email, and a
+  // missing setting must not take the API down. In production every gap is named.
+  if (production) {
+    if (isBlank(e.BREVO_API_KEY)) warnings.push("BREVO_API_KEY is not set: verification, password-reset and order emails will not be sent.");
+    if (isBlank(e.BREVO_SENDER_EMAIL)) warnings.push("BREVO_SENDER_EMAIL is not set: verification, password-reset and order emails will not be sent. Set it to a sender verified in Brevo.");
+    if (e.BREVO_SANDBOX === "true") warnings.push("BREVO_SANDBOX is set in production and is ignored. Remove it.");
+    const unused = ["SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL", "EMAIL_USER", "EMAIL_APP_PASSWORD"].filter(n => !isBlank(e[n]));
+    if (unused.length) warnings.push(`${unused.join(", ")} ${unused.length === 1 ? "is" : "are"} no longer used (email is sent through Brevo). Remove ${unused.length === 1 ? "it" : "them"} from the environment.`);
+  }
+  if (!isBlank(e.BREVO_SENDER_EMAIL) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.BREVO_SENDER_EMAIL.trim())) {
+    warnings.push("BREVO_SENDER_EMAIL does not look like an email address.");
   }
 
   return { production, errors, warnings };

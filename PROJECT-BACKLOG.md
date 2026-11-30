@@ -1119,6 +1119,27 @@ Dependencies & risks / Next action.
   started during the sale keeps its signed price if the sale is switched off before verification.
 - Next action: owner-approved API restart (the local API still runs the old code), iPhone check, local commit.
 
+**P3.22 — Email provider: Brevo replaces SendGrid** · *BUILT (Local), uncommitted, awaiting the owner's review*
+- Why: SendGrid never delivered an email for this project (free account with 0 credits, 2026-11-30 investigation).
+  Brevo confirmed in writing that the account is validated and that Free-plan transactional email through the HTTP
+  API is allowed for account verification and password-reset emails. The owner added `BREVO_API_KEY` on Render.
+- Built 2026-11-30: `mailer.js` sends all four emails (verification, password reset, order confirmation, order
+  status) through `POST https://api.brevo.com/v3/smtp/email` (`api-key` header, 10 s timeout, provider errors
+  logged server-side only with the key and addresses removed). New settings `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`
+  (required, must be a verified Brevo sender) and `BREVO_SANDBOX` (local only). SendGrid code removed, no fallback.
+  `config-check.js` warns in production when Brevo is incomplete, when `BREVO_SANDBOX` is set, or while the retired
+  `SENDGRID_*` / `EMAIL_USER` / `EMAIL_APP_PASSWORD` variables remain. Templates, tokens (random 32 bytes,
+  SHA-256 hashed, 24 h / 1 h), rate limits, generic answers and the resend ticket are unchanged.
+- Test safety: the isolation guard and the no-database preload refuse a non-empty `BREVO_API_KEY`; the suites blank
+  the Brevo variables instead of the SendGrid ones.
+- Tests: new `brevo-mailer-tests.js` 30/30 (8/8 mutations); `registration-email-failure-tests.js` 32/32;
+  `order-status-email-tests.js` 33/33; `startup-config-tests.js` 53/53; `isolated-db-guard-tests.js` 30/30.
+  Guarded database suites not re-run (local database down; only their email variable names changed).
+- Owner actions: add `BREVO_SENDER_EMAIL` on Render (a sender verified in Brevo); later remove the retired
+  variables. Optional clean-up: remove the unused `nodemailer` dependency.
+- Next action: owner review → optional key check (read-only Brevo account call) and one sandbox send → local commit
+  → push + PR → Render deploy → one real verification email to the owner's own address.
+
 ### Phase 4 — Content completion
 *Objective: every customer-facing page carries real, owner-approved information.*
 

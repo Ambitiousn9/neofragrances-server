@@ -44,6 +44,8 @@ const GOOD_CFG = { host: "127.0.0.1", port: "3308", database: "nf_test_selftest"
     check("G7 non-loopback DB_HOST is rejected (localhost, ::1, 0.0.0.0, a LAN or remote host)",
       ["localhost", "::1", "0.0.0.0", "192.168.1.10", "gateway01.tidbcloud.com", ""].every(h => v({ ...GOOD, DB_HOST: h }).ok === false));
     check("G8 unexpected DB_PORT is rejected, including 3306 (the frozen rollback server)", ["3306", "3307", "4000", "", "abc"].every(p => v({ ...GOOD, DB_PORT: p }).ok === false) && v({ ...GOOD, DB_SSL: "true" }).ok === false);
+    check("G8b a non-empty BREVO_API_KEY is rejected; unset, empty or blank is accepted (no real email from a test run)",
+      ["xkeysib-abc", " x "].every(k => v({ ...GOOD, BREVO_API_KEY: k }).ok === false) && ["", "  "].every(k => v({ ...GOOD, BREVO_API_KEY: k }).ok === true));
     const ok = v(GOOD);
     check("G0 the full valid configuration is accepted, and nothing else is added to it", ok.ok === true && JSON.stringify(ok.config) === JSON.stringify(EXPECTED), ok);
 

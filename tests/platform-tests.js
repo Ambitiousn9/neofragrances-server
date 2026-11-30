@@ -37,7 +37,7 @@ const servers = [];
 // (config-check.js, G-6). The isolation guard blocks .env, so nothing else would supply them.
 const SECRETS = { JWT_SECRET: require("crypto").randomBytes(32).toString("hex"), PAYMENT_SIGNING_SECRET: require("crypto").randomBytes(32).toString("hex") };
 async function startServer(port, extraEnv, { noDb = false } = {}) {
-  const opts = { suite: "platform-tests.js", port, env: Object.assign({ SENDGRID_API_KEY: "" }, SECRETS, extraEnv) };
+  const opts = { suite: "platform-tests.js", port, env: Object.assign({ BREVO_API_KEY: "" }, SECRETS, extraEnv) };
   const srv = noDb ? await iso.startNoDbServer(opts) : await iso.startGuardedServer(opts);
   servers.push(srv);
   return srv;

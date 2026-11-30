@@ -42,8 +42,9 @@ function unitTests() {
   }
   r = run({ JWT_SECRET: "short", NODE_ENV: "" });
   check("A4 a short JWT_SECRET is accepted outside production", r.errors.length === 0, r);
-  r = run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P });
-  check("A5 production with two distinct 64-char secrets → no errors, production=true", r.errors.length === 0 && r.warnings.length === 0 && r.production === true, r);
+  const BREVO = { BREVO_API_KEY: "xkeysib-" + hex(16), BREVO_SENDER_EMAIL: "shop@example.invalid" };
+  r = run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, ...BREVO });
+  check("A5 production with two distinct 64-char secrets and Brevo set → no errors, no warnings, production=true", r.errors.length === 0 && r.warnings.length === 0 && r.production === true, r);
   r = run({ NODE_ENV: "production", JWT_SECRET: "x".repeat(31), PAYMENT_SIGNING_SECRET: P });
   check("A6 production JWT_SECRET of 31 characters → error", has(r, /JWT_SECRET must be at least 32/), r);
   r = run({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32), PAYMENT_SIGNING_SECRET: "y".repeat(32) });
@@ -64,6 +65,26 @@ function unitTests() {
   check("A14 several problems are all reported at once", r.errors.length === 2, r.errors);
   const all = [run({}), run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: J }), run({ NODE_ENV: "production", JWT_SECRET: "abc" })];
   check("A15 no message ever contains a secret value", all.every(x => [...x.errors, ...x.warnings].every(m => !m.includes(J) && !m.includes("abc"))));
+  // Email (Brevo): warnings only, never errors.
+  r = run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P });
+  check("A17 production without Brevo → no errors, a warning for BREVO_API_KEY and one for BREVO_SENDER_EMAIL",
+    r.errors.length === 0 && r.warnings.length === 2 && /BREVO_API_KEY is not set/.test(r.warnings[0]) && /BREVO_SENDER_EMAIL is not set/.test(r.warnings[1]), r);
+  r = run({ RENDER: "true", NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, BREVO_API_KEY: BREVO.BREVO_API_KEY });
+  check("A18 key without a sender → only the BREVO_SENDER_EMAIL warning", r.errors.length === 0 && r.warnings.length === 1 && /BREVO_SENDER_EMAIL is not set/.test(r.warnings[0]), r);
+  r = run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, ...BREVO, BREVO_SANDBOX: "true" });
+  check("A19 BREVO_SANDBOX in production → warning that it is ignored", r.errors.length === 0 && r.warnings.length === 1 && /BREVO_SANDBOX is set in production/.test(r.warnings[0]), r);
+  const SG = "SG." + hex(16), GP = hex(8);
+  r = run({ RENDER: "true", NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, ...BREVO, SENDGRID_API_KEY: SG, SENDGRID_FROM_EMAIL: "old@example.invalid", EMAIL_USER: "old@example.invalid", EMAIL_APP_PASSWORD: GP });
+  check("A20 retired SENDGRID_* / EMAIL_USER / EMAIL_APP_PASSWORD in production → one warning naming all four, no values",
+    r.errors.length === 0 && r.warnings.length === 1 && ["SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL", "EMAIL_USER", "EMAIL_APP_PASSWORD"].every(n => r.warnings[0].includes(n))
+      && !r.warnings[0].includes(SG) && !r.warnings[0].includes(GP) && !r.warnings[0].includes("old@"), r);
+  r = run({ JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, BREVO_SENDER_EMAIL: "not-an-address" });
+  check("A21 a BREVO_SENDER_EMAIL that is not an address → warning (development too), value not repeated",
+    r.errors.length === 0 && r.warnings.length === 1 && /does not look like an email address/.test(r.warnings[0]) && !r.warnings[0].includes("not-an-address"), r);
+  r = run({ JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P });
+  check("A22 development without Brevo → no email warning (DEV_EMAIL_LOG covers local work)", r.warnings.length === 0, r);
+  r = run({ NODE_ENV: "production", JWT_SECRET: J, PAYMENT_SIGNING_SECRET: P, ...BREVO });
+  check("A23 no Brevo key value ever appears in a message", [...r.errors, ...r.warnings].every(m => !m.includes(BREVO.BREVO_API_KEY)));
   check("A16 the function does not read process.env (pure)", (() => { const before = process.env.JWT_SECRET; process.env.JWT_SECRET = "from-process-env-should-be-ignored"; const x = run({}); if (before === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = before; return has(x, /JWT_SECRET is not set/); })());
 }
 
@@ -72,7 +93,8 @@ function childEnv(port, vars) {
   const env = { ...process.env };
   for (const k of ["JWT_SECRET", "PAYMENT_SIGNING_SECRET", "NODE_ENV", "RENDER", "NODE_OPTIONS", "NF_TEST_MODE", "NF_TEST_DB_NAME",
     "NF_TEST_DB_SERVER_HOSTNAME", "DB_USER", "DB_PASSWORD", "DB_NAME", "CORS_ORIGINS", "FRONTEND_URL", "PAYSTACK_SECRET_KEY",
-    "PAYSTACK_API_BASE", "SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL", "GOOGLE_CLIENT_ID", "DEV_EMAIL_LOG"]) delete env[k];
+    "PAYSTACK_API_BASE", "BREVO_API_KEY", "BREVO_SENDER_EMAIL", "BREVO_SANDBOX", "SENDGRID_API_KEY", "SENDGRID_FROM_EMAIL",
+    "EMAIL_USER", "EMAIL_APP_PASSWORD", "GOOGLE_CLIENT_ID", "DEV_EMAIL_LOG"]) delete env[k];
   return { ...env, NODE_OPTIONS: `--require="${NODB_PRELOAD}"`, NF_NODB_MODE: "nodb", DB_HOST: "127.0.0.1", DB_PORT: "1",
     DB_NAME: "nf_nodb_unreachable", DB_SSL: "false", PORT: String(port), ...vars };
 }

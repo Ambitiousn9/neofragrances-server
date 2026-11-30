@@ -42,7 +42,7 @@ Object.assign(process.env, {
   DB_HOST: "127.0.0.1", DB_PORT: "1", DB_NAME: "nf-payment-issues-no-db",
   JWT_SECRET, PAYMENT_SIGNING_SECRET: crypto.randomBytes(32).toString("hex"),
   PAYSTACK_SECRET_KEY: FAKE_PAYSTACK_KEY, PAYSTACK_API_BASE: MOCK_BASE,
-  SENDGRID_API_KEY: "", SENDGRID_FROM_EMAIL: "", GOOGLE_CLIENT_ID: "",
+  BREVO_API_KEY: "", BREVO_SENDER_EMAIL: "", GOOGLE_CLIENT_ID: "",
   DEV_EMAIL_LOG: "true", NODE_ENV: "", CORS_ORIGINS: "", FRONTEND_URL: "http://127.0.0.1:5500",
 });
 

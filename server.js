@@ -384,11 +384,23 @@ app.post("/api/register", async (req, res) => {
     const userId = result.insertId;
 
     // Account is created but NOT logged in yet — email must be verified first.
-    await sendNewVerificationEmail({ userId, email, fullName });
+    const emailSent = await sendNewVerificationEmail({ userId, email, fullName });
+
+    if (!emailSent) {
+      // The account exists, so retrying registration would only get "already exists".
+      // Say so plainly and hand back a resend ticket for this account only.
+      return res.status(201).json({
+        message: REGISTER_EMAIL_FAILED_MESSAGE,
+        requiresVerification: true,
+        emailSent: false,
+        resendTicket: makeResendTicket(userId),
+      });
+    }
 
     res.status(201).json({
       message: "Account created! Please check your email to verify your address before logging in.",
       requiresVerification: true,
+      emailSent: true,
     });
   } catch (err) {
     console.error(err);
@@ -2401,12 +2413,47 @@ async function sendNewVerificationEmail({ userId, email, fullName }) {
 
   const verifyUrl = `${process.env.FRONTEND_URL}/verify-email.html?token=${rawToken}`;
 
+  // Returns true when the email was handed to the provider (or written to the local
+  // development log), false when sending failed. The provider's error is logged here
+  // and never returned to the browser.
   try {
     await sendVerificationEmail({ to: email, customerName: fullName, verifyUrl });
+    return true;
   } catch (emailErr) {
     console.error("Verification email failed to send:", emailErr);
+    return false;
   }
 }
+
+// ---------- Resend ticket (Fix 4, 2026-11-30) ----------
+// When registration creates the account but the verification email cannot be sent,
+// the register response carries a short-lived signed ticket for that new account.
+// Only a caller holding the ticket gets an honest "sent / not sent" answer from
+// POST /api/resend-verification; everyone else keeps the generic answer, so the
+// endpoint still cannot be used to find out whether an email address has an account.
+// The ticket holds only the account id and an expiry; it grants no sign-in.
+const RESEND_TICKET_TTL_MS = 30 * 60 * 1000;
+function resendTicketSignature(payload) {
+  const key = crypto.createHmac("sha256", String(process.env.JWT_SECRET || "")).update("nf-resend-ticket-v1").digest();
+  return crypto.createHmac("sha256", key).update(payload).digest("base64url");
+}
+function makeResendTicket(userId) {
+  const payload = `${Number(userId)}.${Date.now() + RESEND_TICKET_TTL_MS}`;
+  return `${payload}.${resendTicketSignature(payload)}`;
+}
+// Returns the account id from a valid, unexpired ticket, otherwise null.
+function readResendTicket(ticket) {
+  if (typeof ticket !== "string" || ticket.length > 200) return null;
+  const m = /^(\d{1,15})\.(\d{1,15})\.([A-Za-z0-9_-]{43})$/.exec(ticket);
+  if (!m) return null;
+  const expected = Buffer.from(resendTicketSignature(`${m[1]}.${m[2]}`));
+  const given = Buffer.from(m[3]);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+  if (Number(m[2]) <= Date.now()) return null;
+  return Number(m[1]);
+}
+
+const REGISTER_EMAIL_FAILED_MESSAGE = "Your account was created, but we couldn't send the verification email. Please use Resend Verification Email to try again.";
 
 const VERIFY_IP_WINDOW_MS = 15 * 60 * 1000;
 const VERIFY_IP_MAX_REQUESTS = 5;
@@ -2488,7 +2535,15 @@ app.post("/api/resend-verification", async (req, res) => {
     return res.status(400).json({ error: "Email is required." });
   }
 
+  // A valid ticket from registration (see readResendTicket) means the caller just created
+  // an account; it changes only the wording of the answer for THAT account, never the
+  // rate limits, cooldown or verification rules.
+  const ticketUserId = readResendTicket(req.body?.ticket);
+
   if (isVerifyEmailOnCooldown(email)) {
+    if (ticketUserId) {
+      return res.status(429).json({ error: "Please wait a minute before asking for another email.", code: "RESEND_COOLDOWN" });
+    }
     return res.json(GENERIC);
   }
   recordVerifyEmailCooldown(email);
@@ -2503,7 +2558,14 @@ app.post("/api/resend-verification", async (req, res) => {
     }
 
     const user = users[0];
-    await sendNewVerificationEmail({ userId: user.id, email, fullName: user.full_name });
+    const sent = await sendNewVerificationEmail({ userId: user.id, email, fullName: user.full_name });
+
+    if (ticketUserId && ticketUserId === Number(user.id)) {
+      if (!sent) {
+        return res.status(503).json({ error: "We still couldn't send the verification email. Please try again in a few minutes.", code: "EMAIL_NOT_SENT" });
+      }
+      return res.json({ message: "We've sent a new verification email. Please check your inbox and spam folder.", emailSent: true });
+    }
 
     return res.json(GENERIC);
   } catch (err) {

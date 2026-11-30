@@ -56,7 +56,10 @@ Environment variables (names from `.env.example`, rules from `config-check.js` a
 | `DB_SSL` | **yes** | `true` for TiDB Cloud (TLS 1.2+, certificate verified, `db.js`) | `true` on both |
 | `PAYSTACK_SECRET_KEY` | **yes** | Paystack secret key | the **test** key (`sk_test_…`) on staging; the live key only on production |
 | `PAYSTACK_API_BASE` | no | **leave unset** (only for local mocks) | unset on both |
-| `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` | **yes** for real emails | the sender must be verified in SendGrid | staging may use the same sender; check deliverability |
+| `BREVO_API_KEY` | **yes** for real emails | the Brevo API key (transactional email HTTP API, `mailer.js`); sent only in the `api-key` header, never logged | a separate key per environment if possible |
+| `BREVO_SENDER_EMAIL` | **yes** for real emails | the From address; it must be a sender verified in Brevo. Without it no email is sent and `config-check` warns at startup | staging may use the same sender; check deliverability (domain authentication recommended) |
+| `BREVO_SANDBOX` | no | **local testing only**: `true` makes Brevo validate but not deliver; ignored in production (startup warning if set) | unset on both |
+| `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `EMAIL_USER`, `EMAIL_APP_PASSWORD` | **no — retired** | not read by any code since 2026-11-30 (Brevo replaced SendGrid); `config-check` warns while they are present | remove them |
 | `GOOGLE_CLIENT_ID` | optional | Google Sign-In stays hidden while it is unset (`/api/config/google-client-id`) | add each frontend origin to the OAuth client's authorised JavaScript origins (P7.4) |
 | `DEV_EMAIL_LOG` | no | **never set in production** (it is ignored there anyway) | unset on both |
 | `PORT` | no | Render sets it; the server falls back to 5000 locally | — |
@@ -92,7 +95,7 @@ After each deploy:
 |---|---|---|
 | Paystack | test mode; webhook `https://<staging API>/api/payments/webhook`; send a signed test event (P7.3) | live mode; webhook on the production API |
 | Google Sign-In | staging frontend origin in the OAuth client (P7.4) | production origin |
-| SendGrid | verified sender; one real verification email delivered (P7.2) | same |
+| Brevo | verified sender; one real verification email delivered to the owner's own address (P7.2) | same; domain authentication (SPF/DKIM) recommended for deliverability |
 | TiDB Cloud | a separate staging database: migrations 001–012 applied in order with their pre-checks (P5.1); offer times checked against `NOW()` (P5.6) | read-only version check first (P5.2, needs approval), a verified backup (P5.3), then 002–012 in order |
 
 ## 6. Order of work

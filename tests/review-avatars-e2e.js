@@ -42,7 +42,7 @@ const WORK = path.join(os.tmpdir(), "nf-review-avatars-e2e"); fs.rmSync(WORK, { 
     await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#b03a2e" } }).jpeg({ quality: 90 }).toFile(photo);   // red
     await sharp({ create: { width: 800, height: 800, channels: 3, background: "#1f5fa8" } }).jpeg({ quality: 90 }).toFile(photo2);    // blue
 
-    server = await iso.startGuardedServer({ suite: "review-avatars-e2e.js", port: 5098, env: { JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: "", PAYSTACK_SECRET_KEY: "", SENDGRID_API_KEY: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
+    server = await iso.startGuardedServer({ suite: "review-avatars-e2e.js", port: 5098, env: { JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: "", PAYSTACK_SECRET_KEY: "", BREVO_API_KEY: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
     edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", ["--headless=new", "--remote-debugging-port=9343", `--user-data-dir=${path.join(WORK, "edge-profile")}`, "--no-first-run", "--disable-extensions", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
     let wsUrl; for (let i = 0; i < 150 && !wsUrl; i++) { try { wsUrl = (await (await fetch("http://127.0.0.1:9343/json/list")).json()).find(t => t.type === "page")?.webSocketDebuggerUrl; } catch (e) {} if (!wsUrl) await sleep(200); }
     ws = new WebSocket(wsUrl); await new Promise(r => ws.addEventListener("open", r, { once: true }));

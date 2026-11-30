@@ -26,6 +26,7 @@ if (!globalThis.__NF_NODB_GUARD__) {
     const e = process.env;
     if (e.NF_NODB_MODE !== "nodb") throw new guard.GuardError("NF_NODB_MODE must be \"nodb\"");
     if (e.DB_HOST !== "127.0.0.1" || String(e.DB_PORT) !== "1") throw new guard.GuardError("a no-database child needs DB_HOST=127.0.0.1 and DB_PORT=1");
+    if (typeof e.BREVO_API_KEY === "string" && e.BREVO_API_KEY.trim() !== "") throw new guard.GuardError("BREVO_API_KEY must be empty in a no-database child (no real email)");
     if (globalThis.__NF_ISOLATED_DB_GUARD__) throw new guard.GuardError("the isolated-database guard must not be loaded together with the no-database guard");
     const SERVER = path.resolve(__dirname, "..", "..");
     const stats = { dotenvStubbed: 0, envFileBlocked: 0, fetchAllowed: 0, fetchRefused: 0, mxRefused: 0, poolsRefused: 0 };

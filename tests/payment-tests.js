@@ -45,7 +45,7 @@ const API = `http://127.0.0.1:${API_PORT}`;
 const CHILD_ENV = {
   ...process.env, PORT: API_PORT, JWT_SECRET: TEST_SECRET, PAYMENT_SIGNING_SECRET: "",
   PAYSTACK_SECRET_KEY: "sk_test_mock", PAYSTACK_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
-  FRONTEND_URL: "http://127.0.0.1:5500", SENDGRID_API_KEY: "", GOOGLE_CLIENT_ID: "",
+  FRONTEND_URL: "http://127.0.0.1:5500", BREVO_API_KEY: "", GOOGLE_CLIENT_ID: "",
 };
 {
   const preload = path.resolve(process.cwd(), "tests", "support", "isolated-db-guard-preload.js");

@@ -74,7 +74,7 @@ const realHash = async exclude => crypto.createHash("sha256").update(JSON.string
     const famsOf = async ids => (await q("SELECT scent_family FROM products WHERE id IN (?) ORDER BY id", [ids])).map(r => r.scent_family);
 
     /* ---------- server + browser ---------- */
-    server = await iso.startGuardedServer({ suite: "scent-family-admin-e2e.js", port: 5076, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", SENDGRID_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
+    server = await iso.startGuardedServer({ suite: "scent-family-admin-e2e.js", port: 5076, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", BREVO_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
     const profile = path.join(os.tmpdir(), "nf-edge-sf"); fs.rmSync(profile, { recursive: true, force: true });
     edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", ["--headless=new", "--remote-debugging-port=9346", `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
     let wsUrl; for (let i = 0; i < 150 && !wsUrl; i++) { try { wsUrl = (await (await fetch("http://127.0.0.1:9346/json/list")).json()).find(t => t.type === "page")?.webSocketDebuggerUrl; } catch (e) {} if (!wsUrl) await sleep(200); }

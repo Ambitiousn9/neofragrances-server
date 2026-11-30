@@ -27,7 +27,7 @@ const results = []; const check = (n, c, x = "") => { results.push(!!c); console
   const pass1 = "Secret123", pass2 = "NewSecret456";
   let server, edge, ws, serverLog = "";
   try {
-    server = await iso.startGuardedServer({ suite: "auth-e2e.js", port: 5055, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", SENDGRID_API_KEY: "", SENDGRID_FROM_EMAIL: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
+    server = await iso.startGuardedServer({ suite: "auth-e2e.js", port: 5055, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", BREVO_API_KEY: "", BREVO_SENDER_EMAIL: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
     server.proc.stdout.on("data", d => serverLog += d); server.proc.stderr.on("data", d => serverLog += d); serverLog += server.log();
     check("server start notice shows DEV_EMAIL_LOG mode", /DEV_EMAIL_LOG is ON/.test(serverLog));
 

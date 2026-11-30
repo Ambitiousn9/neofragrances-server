@@ -84,7 +84,7 @@ const mock = http.createServer((req, res) => {
 
     server = await iso.startGuardedServer({ suite: "storewide-sale-tests.js", port: PORT, env: {
       JWT_SECRET: SECRET, PAYMENT_SIGNING_SECRET: "", PAYSTACK_SECRET_KEY: "sk_test_mock", PAYSTACK_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
-      FRONTEND_URL: "http://127.0.0.1:5500", SENDGRID_API_KEY: "", GOOGLE_CLIENT_ID: "", DEV_EMAIL_LOG: "true" } });
+      FRONTEND_URL: "http://127.0.0.1:5500", BREVO_API_KEY: "", GOOGLE_CLIENT_ID: "", DEV_EMAIL_LOG: "true" } });
 
     const settingRows = async () => (await q("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN (?) ORDER BY setting_key", [KEYS])).map(r => `${r.setting_key}=${r.setting_value}`).join(",");
     const productRow = (list, id) => (list || []).find(p => Number(p.id) === id);

@@ -86,7 +86,7 @@ const imageSums = () => Object.fromEntries(fs.readdirSync(IMG_DIR).sort().map(f 
     const UN = [await mk("Unclassified 0", null, 10), await mk("Unclassified 1", null, 10)];
 
     /* ---------- server + browser ---------- */
-    server = await iso.startGuardedServer({ suite: "scent-family-storefront-e2e.js", port: 5077, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", SENDGRID_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
+    server = await iso.startGuardedServer({ suite: "scent-family-storefront-e2e.js", port: 5077, env: { JWT_SECRET: SECRET, DEV_EMAIL_LOG: "true", BREVO_API_KEY: "", PAYSTACK_SECRET_KEY: "", GOOGLE_CLIENT_ID: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
     const profile = path.join(os.tmpdir(), "nf-edge-sfstore"); fs.rmSync(profile, { recursive: true, force: true });
     edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", ["--headless=new", "--remote-debugging-port=9347", `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
     let wsUrl; for (let i = 0; i < 150 && !wsUrl; i++) { try { wsUrl = (await (await fetch("http://127.0.0.1:9347/json/list")).json()).find(t => t.type === "page")?.webSocketDebuggerUrl; } catch (e) {} if (!wsUrl) await sleep(200); }

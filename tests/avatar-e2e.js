@@ -37,7 +37,7 @@ const WORK = path.join(os.tmpdir(), "nf-avatar-e2e"); fs.rmSync(WORK, { recursiv
       .composite([{ input: await sharp({ create: { width: 400, height: 400, channels: 3, background: "#f0d9b5" } }).png().toBuffer(), top: 250, left: 200 }])
       .jpeg({ quality: 90 }).withExif({ IFD0: { Artist: "Private" } }).toFile(photo);
 
-    server = await iso.startGuardedServer({ suite: "avatar-e2e.js", port: 5096, env: { JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: "", PAYSTACK_SECRET_KEY: "", SENDGRID_API_KEY: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
+    server = await iso.startGuardedServer({ suite: "avatar-e2e.js", port: 5096, env: { JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: "", PAYSTACK_SECRET_KEY: "", BREVO_API_KEY: "", FRONTEND_URL: FRONT, NODE_ENV: "" } });
     const profile = path.join(WORK, "edge-profile");
     edge = spawn("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", ["--headless=new", "--remote-debugging-port=9339", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
     let wsUrl; for (let i = 0; i < 150 && !wsUrl; i++) { try { wsUrl = (await (await fetch("http://127.0.0.1:9339/json/list")).json()).find(t => t.type === "page")?.webSocketDebuggerUrl; } catch (e) {} if (!wsUrl) await sleep(200); }

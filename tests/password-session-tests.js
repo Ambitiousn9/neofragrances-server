@@ -40,7 +40,7 @@ Object.assign(process.env, {
   PORT: String(PORT),
   DB_HOST: "127.0.0.1", DB_PORT: "1", DB_NAME: "nf-password-session-no-db",
   JWT_SECRET, PAYMENT_SIGNING_SECRET: "", PAYSTACK_SECRET_KEY: "", PAYSTACK_API_BASE: "",
-  SENDGRID_API_KEY: "", SENDGRID_FROM_EMAIL: "", GOOGLE_CLIENT_ID: "nf-test-client.apps.googleusercontent.com",
+  BREVO_API_KEY: "", BREVO_SENDER_EMAIL: "", GOOGLE_CLIENT_ID: "nf-test-client.apps.googleusercontent.com",
   DEV_EMAIL_LOG: "true", NODE_ENV: "", CORS_ORIGINS: "", FRONTEND_URL: "http://127.0.0.1:5500",
 });
 
